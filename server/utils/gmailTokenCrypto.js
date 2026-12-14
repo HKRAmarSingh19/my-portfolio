@@ -1,15 +1,16 @@
 import crypto from 'crypto';
 
-const getEncryptionKey = () => {
-  const value = process.env.GMAIL_TOKEN_ENCRYPTION_KEY;
+export const isGmailEncryptionConfigured = () =>
+  /^[0-9a-fA-F]{64}$/.test(process.env.GMAIL_TOKEN_ENCRYPTION_KEY || '');
 
-  if (!value || !/^[0-9a-fA-F]{64}$/.test(value)) {
+const getEncryptionKey = () => {
+  if (!isGmailEncryptionConfigured()) {
     throw new Error(
       'GMAIL_TOKEN_ENCRYPTION_KEY must be a 64-character hex string (32 bytes).'
     );
   }
 
-  return Buffer.from(value, 'hex');
+  return Buffer.from(process.env.GMAIL_TOKEN_ENCRYPTION_KEY, 'hex');
 };
 
 export const encryptRefreshToken = (token) => {

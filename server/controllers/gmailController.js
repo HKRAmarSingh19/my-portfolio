@@ -1,6 +1,6 @@
 import Message from '../models/Message.js';
 import GmailCredential from '../models/GmailCredential.js';
-import { decryptRefreshToken } from '../utils/gmailTokenCrypto.js';
+import { decryptRefreshToken, isGmailEncryptionConfigured } from '../utils/gmailTokenCrypto.js';
 
 const normalizeEmail = (value) =>
   typeof value === 'string' ? value.trim().toLowerCase() : '';
@@ -61,6 +61,13 @@ export const sendMessageReply = async (req, res, next) => {
       });
     }
 
+    if (!isGmailEncryptionConfigured()) {
+      return res.status(503).json({
+        success: false,
+        message: 'Gmail replies are disabled. Configure GMAIL_TOKEN_ENCRYPTION_KEY on the server.',
+      });
+    }
+
     // Important: select the logged-in admin's credential, never a global one.
     const credential = await GmailCredential.findOne({
       provider: 'gmail',
@@ -108,7 +115,7 @@ export const sendMessageReply = async (req, res, next) => {
       });
 
       const status = tokenData.error === 'invalid_grant' ||
-        tokenData.error === 'unauthorized_client' ? 401 : 502;
+        tokenData.error === 'unauthorized_client' ? 409 : 502;
 
       return res.status(status).json({
         success: false,
@@ -183,7 +190,7 @@ export const sendMessageReply = async (req, res, next) => {
         adminEmail,
       });
 
-      return res.status(gmailResponse.status === 401 ? 401 : 502).json({
+      return res.status(gmailResponse.status === 401 ? 409 : 502).json({
         success: false,
         message: sent.error?.message || 'Gmail could not send this reply.',
       });

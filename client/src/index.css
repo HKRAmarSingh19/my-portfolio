@@ -17,6 +17,31 @@
 }
 
 @layer components {
+  /* 365 days span 53 calendar weeks. Wrap after week 27 on narrow cards. */
+  .activity-heatmap {
+    --cell-gap: clamp(2px, 0.55cqw, 4px);
+    display: grid;
+    grid-template-columns: 1.5rem repeat(27, minmax(0, 1fr));
+    gap: 2rem var(--cell-gap);
+    padding-top: 1rem;
+  }
+
+  .heatmap-week {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: repeat(7, minmax(0, 1fr));
+    row-gap: var(--cell-gap);
+  }
+
+  .heatmap-midpoint { right: 0; }
+
+  @container (min-width: 36rem) {
+    .activity-heatmap { grid-template-columns: 1.5rem repeat(53, minmax(0, 1fr)); }
+    .heatmap-repeat { display: none; }
+    .heatmap-midpoint { right: auto; }
+  }
+
   .prose-editorial { @apply max-w-none text-neutral-700 dark:text-neutral-300 leading-relaxed; }
   .prose-editorial h1 { @apply text-3xl font-display font-bold tracking-tight text-neutral-900 dark:text-white mt-8 mb-4; }
   .prose-editorial h2 { @apply text-2xl font-display font-bold tracking-tight text-neutral-900 dark:text-white mt-8 mb-3 border-b border-neutral-200 dark:border-neutral-800 pb-2; }

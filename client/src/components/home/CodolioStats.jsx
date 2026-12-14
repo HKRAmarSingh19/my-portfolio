@@ -6,7 +6,7 @@ import AnimatedText from '../common/AnimatedText';
 import Counter from '../common/Counter';
 
 /**
- * Visual "live coding stats" section fed by the Codolio profile API.
+ * Live coding activity from the portfolio's aggregated platform feeds.
  *
  * A full-width merged card leads with TOTAL solved across platforms plus a
  * compact contest summary (total contests + per-platform breakdown), then a
@@ -16,6 +16,7 @@ import Counter from '../common/Counter';
  */
 
 const PLATFORM_LABEL = {
+  github: 'GitHub',
   leetcode: 'LeetCode',
   codechef: 'CodeChef',
   codeforces: 'Codeforces',
@@ -71,44 +72,44 @@ const PlatformLogo = ({ platform, photo, className = 'h-6 w-6' }) => {
 const fmtDate = (ms) =>
   ms ? new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
 
-/**
- * Build a LeetCode/GitHub-style 365-day contribution matrix:
- * weeks as columns (each column = one Sun-Sat week), each cell a day.
- * Returns { weeks, monthLabels }.
- */
-const heatmapGrid = (dayMap, days = 365) => {
-  const cells = [];
-  for (let i = days - 1; i >= 0; i--) {
-    const d = new Date();
-    d.setDate(d.getDate() - i);
-    const key = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
-    cells.push({ key, date: d, count: dayMap[key] || 0 });
-  }
+// Keep each weekday on the same row, including the two partial weeks.
+const heatmapGrid = (sources) => {
   const weeks = [];
-  let cur = { monthLabel: null, cells: [] };
-  for (const c of cells) {
-    if (cur.cells.length === 0) {
-      cur.monthLabel = c.date.toLocaleDateString(undefined, { month: 'short' });
+  const date = new Date();
+  date.setDate(date.getDate() - 364);
+  const month = new Intl.DateTimeFormat('en', { month: 'short' });
+  for (let i = 0; i < 365; i++) {
+    const weekday = date.getDay();
+    if (i === 0 || weekday === 0) {
+      weeks.push({ cells: [] });
     }
-    cur.cells.push(c);
-    if (cur.cells.length === 7) {
-      weeks.push(cur);
-      cur = { monthLabel: null, cells: [] };
+    const week = weeks[weeks.length - 1];
+    if (date.getDate() === 1 || (i === 0 && date.getDate() <= 14)) {
+      week.label = month.format(date);
     }
+
+    const key = `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
+    let platform = null;
+    let highest = 0;
+    for (const source of sources) {
+      if (source.map[key] > highest) {
+        highest = source.map[key];
+        platform = source.platform;
+      }
+    }
+    week.cells.push({ key, weekday, platform, date: date.toDateString() });
+    date.setDate(date.getDate() + 1);
   }
-  if (cur.cells.length) weeks.push(cur);
-
-  const monthLabels = [];
-  let lastLabel = null;
-  weeks.forEach((w, i) => {
-    if (w.monthLabel && w.monthLabel !== lastLabel) {
-      monthLabels.push({ col: i, label: w.monthLabel });
-      lastLabel = w.monthLabel;
-    }
-  });
-
-  return { weeks, monthLabels };
+  return weeks;
 };
+
+const Weekdays = ({ repeated = false }) => (
+  <div className={`heatmap-week ${repeated ? 'heatmap-repeat' : ''}`}>
+    <span className="row-start-2 self-center">Mon</span>
+    <span className="row-start-4 self-center">Wed</span>
+    <span className="row-start-6 self-center">Fri</span>
+  </div>
+);
 
 // Avatar size classes.
 const AVATAR_SIZES = {
@@ -260,24 +261,7 @@ const TotalCard = ({ platforms, leet, github, others }) => {
     { platform: 'github', map: ghMap },
   ].filter((s) => Object.keys(s.map).length);
 
-  // Dominant source per day over 365 days.
-  const sourceMap = {};
-  for (let i = 364; i >= 0; i--) {
-    const d = new Date();
-    d.setDate(d.getDate() - i);
-    const key = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
-    let best = null;
-    let bestCount = 0;
-    for (const { platform, map } of sources) {
-      const c = map[key] || 0;
-      if (c > bestCount) {
-        bestCount = c;
-        best = platform;
-      }
-    }
-    sourceMap[key] = best;
-  }
-  const { weeks, monthLabels } = heatmapGrid(sourceMap, 365);
+  const weeks = heatmapGrid(sources);
 
   // Combined active days = unique days where ANY platform had activity.
   const activeDays = new Set();
@@ -346,48 +330,32 @@ const TotalCard = ({ platforms, leet, github, others }) => {
         <span className="ml-auto tabular-nums text-[10px] font-mono text-neutral-400">last 365 days</span>
       </div>
 
-      {/* Color-coded 365-day heatmap (platform-differentiated). On small screens
-          the scroller is RTL so it opens at the RIGHT (recent days first); the
-          inner flex restores LTR so the week columns stay in normal order. */}
-      {/* Heatmap (left) + LeetCode solved circle (right) */}
-      <div className="mt-4 flex flex-col items-center gap-8 lg:flex-row lg:items-center">
-        <div className="min-w-0 flex-1 overflow-x-auto [direction:rtl] lg:[direction:ltr]">
-          <div className="flex [direction:ltr]">
-            <div className="mr-2 flex w-5 flex-col pt-3 text-[9px] font-mono text-neutral-400">
-              <span className="leading-[14px]">Mon</span>
-              <span className="leading-[14px]">Wed</span>
-              <span className="leading-[14px]">Fri</span>
-            </div>
-            <div className="flex flex-col">
-              <div className="relative mb-1 h-3">
-                {monthLabels.map(({ col, label }) => (
-                  <span
-                    key={label}
-                    className="absolute whitespace-nowrap text-left text-[9px] font-mono text-neutral-400"
-                    style={{ left: `calc(${col} * (0.625rem + 0.25rem) - 0.125rem)` }}
-                  >
-                    {label}
-                  </span>
-                ))}
-              </div>
-              <div className="flex gap-1">
-                {weeks.map((week, i) => (
-                  <div key={i} className="flex flex-col gap-1">
-                    {week.cells.map((c) => (
-                      <div
-                        key={c.key}
-                        title={c.count ? `${PLATFORM_LABEL[c.count] || c.count} on ${c.key}` : c.key}
-                        className={`h-2.5 w-2.5 shrink-0 rounded-[2px] transition-all duration-150 ${
-                          c.count
-                            ? `${PLATFORM_HEAT[c.count] || 'bg-indigo-500'} hover:bg-indigo-400 hover:shadow-[0_0_8px_2px_rgba(99,102,241,0.6)] hover:scale-125`
-                            : 'bg-neutral-100 dark:bg-neutral-800 hover:bg-indigo-300/70 hover:shadow-[0_0_6px_1px_rgba(99,102,241,0.4)] hover:scale-110'
-                        }`}
-                      />
-                    ))}
-                  </div>
-                ))}
-              </div>
-            </div>
+      <div className="mt-4 flex flex-col items-center gap-8 lg:flex-row">
+        <div className="w-full min-w-0 [container-type:inline-size] lg:flex-1">
+          <div className="activity-heatmap font-mono text-[10px] leading-none text-neutral-500 dark:text-neutral-400">
+            <Weekdays />
+            {weeks.map((week, index) => (
+              <React.Fragment key={week.cells[0].key}>
+                {index === 27 && <Weekdays repeated />}
+                <div className="heatmap-week">
+                  {week.label && (
+                    <span className={`absolute bottom-full mb-1.5 ${index >= weeks.length - 2 ? 'right-0' : ''} ${index === 26 ? 'heatmap-midpoint' : ''}`}>
+                      {week.label}
+                    </span>
+                  )}
+                  {week.cells.map(({ key, weekday, platform, date }) => (
+                    <div
+                      key={key}
+                      title={platform ? `${PLATFORM_LABEL[platform] || platform} on ${date}` : date}
+                      style={{ gridRow: weekday + 1 }}
+                      className={`aspect-square rounded-[2px] transition-transform hover:scale-110 ${
+                        platform ? PLATFORM_HEAT[platform] || 'bg-indigo-500' : 'bg-neutral-200 dark:bg-neutral-800'
+                      }`}
+                    />
+                  ))}
+                </div>
+              </React.Fragment>
+            ))}
           </div>
         </div>
 
@@ -692,11 +660,10 @@ const GitHubCard = ({ gh, index = 0 }) => {
 
 export const CodolioStats = ({ data }) => {
   const platforms = data?.platforms?.length ? data.platforms : [];
-  if (!platforms.length) return null;
+  if (!platforms.length && !data?.github) return null;
 
   const leet = platforms.find((p) => p.platform === 'leetcode');
-  // All platforms render as regular cards (LeetCode included).
-  const allCards = platforms;
+  const codeforces = platforms.find((p) => p.platform === 'codeforces');
   const others = platforms.filter((p) => p.platform !== 'leetcode');
   const github = data?.github || null;
 
@@ -725,17 +692,14 @@ export const CodolioStats = ({ data }) => {
 
       <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
         {/* LeetCode + Codeforces stacked in one column (LeetCode half, CF below) */}
-        {leet && (
+        {(leet || codeforces) && (
           <div className="flex flex-col gap-6">
-            <PlatformCard p={leet} />
-            {(() => {
-              const cf = platforms.find((x) => x.platform === 'codeforces');
-              return cf ? <PlatformCard p={cf} /> : null;
-            })()}
+            {leet && <PlatformCard p={leet} />}
+            {codeforces && <PlatformCard p={codeforces} />}
           </div>
         )}
         {github && <GitHubCard gh={github} index={others.length} />}
-        {allCards
+        {platforms
           .filter((p) => p.platform !== 'leetcode' && p.platform !== 'codeforces')
           .map((p) => (
             <PlatformCard key={p.platform} p={p} />

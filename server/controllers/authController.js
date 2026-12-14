@@ -1,7 +1,25 @@
 import crypto from 'crypto';
 import User from '../models/User.js';
 import GmailCredential from '../models/GmailCredential.js';
-import { encryptRefreshToken } from '../utils/gmailTokenCrypto.js';
+import { encryptRefreshToken, isGmailEncryptionConfigured } from '../utils/gmailTokenCrypto.js';
+
+async function connectGmail(email, refreshToken) {
+  if (!isGmailEncryptionConfigured()) {
+    console.warn('Gmail replies disabled. Configure GMAIL_TOKEN_ENCRYPTION_KEY.');
+    return false;
+  }
+
+  const account = { provider: 'gmail', email };
+  // Google may omit the refresh token on subsequent sign-ins.
+  if (!refreshToken) return Boolean(await GmailCredential.exists(account));
+
+  await GmailCredential.findOneAndUpdate(
+    account,
+    { $set: encryptRefreshToken(refreshToken) },
+    { upsert: true }
+  );
+  return true;
+}
 
 // Minimal user shape returned for an authenticated session (password never
 // included). Shared by login, getMe, and the Google sign-in.
@@ -230,32 +248,12 @@ export const googleLogin = async (req, res, next) => {
       });
     }
 
-    // One refresh token per authorized admin. Google commonly returns a
-    // refresh_token only on the first offline authorization. Never overwrite
-    // a saved token with null on later logins.
-    const existingCredential = await GmailCredential.findOne({
-      provider: 'gmail',
-      email: adminEmail,
-    });
-
-    if (tokenData.refresh_token) {
-      const encrypted = encryptRefreshToken(tokenData.refresh_token);
-      await GmailCredential.findOneAndUpdate(
-        { provider: 'gmail', email: adminEmail },
-        {
-          provider: 'gmail',
-          email: adminEmail,
-          ...encrypted,
-        },
-        {
-          upsert: true,
-          new: true,
-          setDefaultsOnInsert: true,
-        }
-      );
+    let gmailConnected = false;
+    try {
+      gmailConnected = await connectGmail(adminEmail, tokenData.refresh_token);
+    } catch (error) {
+      console.error('Gmail connection failed during sign-in:', error.name, error.code);
     }
-
-    const gmailConnected = Boolean(tokenData.refresh_token || existingCredential);
     const token = user.getSignedJwtToken();
 
     return res.status(200).json({

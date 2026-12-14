@@ -76,13 +76,16 @@ For Google sign-in, add to `server/.env` (see [Google OAuth setup](#-google-oaut
 ```env
 GOOGLE_CLIENT_ID=<your-google-client-id>
 GOOGLE_CLIENT_SECRET=<your-google-client-secret>
-GOOGLE_REDIRECT_URI=http://localhost:5173
 ALLOWED_ADMIN_EMAILS=<you@gmail.com>,<coadmin@gmail.com>   # the ONLY accounts allowed to sign in (comma-separated)
 ```
 And set the matching public id in `client/.env`:
 ```env
 VITE_GOOGLE_CLIENT_ID=<your-google-client-id>
 ```
+
+For Gmail replies, generate a 64-character hex key once with `openssl rand -hex 32` and set `GMAIL_TOKEN_ENCRYPTION_KEY` on the server before signing in. Keep the same key across deployments to read saved Gmail credentials. If you enabled replies after signing in, grant Gmail send permission again.
+
+For photo and video uploads, set `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`, and `R2_PUBLIC_BASE_URL` in `server/.env` or the Render service environment. Use the bucket's public URL (for example, `https://media.example.com`) for `R2_PUBLIC_BASE_URL`.
 
 ### 3. Seed the Database
 Populate starter projects, blog posts, skills, resume experiences, gallery items, and admin credentials:
@@ -125,7 +128,7 @@ The recommended way to sign into the admin dashboard is **"Continue with Google"
 4. Copy the **Client ID** and **Client Secret**.
 
 Then configure the variables shown in [Step 2](#2-environment-variables):
-- **Server** (`server/.env`): `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, and `ALLOWED_ADMIN_EMAILS` — a comma-separated list of **your own** verified Google email(s). This is the hard allowlist: any other Google account is rejected with `403`, no matter what.
+- Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `CLIENT_URL` in `server/.env`. List the verified Google email addresses allowed to sign in under `ALLOWED_ADMIN_EMAILS`, separated by commas.
 - **Client** (`client/.env`): `VITE_GOOGLE_CLIENT_ID` (the public id — it and the server's `GOOGLE_CLIENT_ID` are the same value).
 
 > The OAuth **secret never leaves the server** — the browser sends only an authorization code, which the server exchanges with Google (Authorization Code flow with PKCE). **Google is the only sign-in method**: the password login form and route are removed, so only your allowed Google account can access the dashboard. Admin sessions use a short-lived JWT (`JWT_EXPIRE`, default 24h); **logging out "everywhere" is a real server-side revoke** — the token version is bumped so previously-issued tokens are rejected, even if leaked. OAuth must be fully configured (server + `VITE_GOOGLE_CLIENT_ID`) before the dashboard is reachable; without it, the sign-in button is disabled rather than offering a password fallback.
@@ -173,7 +176,7 @@ Portfolio/
 │
 ├── server/                      # Express REST API
 │   ├── config/db.js             # MongoDB (Atlas) connection
-│   ├── config/s3.js             # AWS S3 client + uploadToS3 (media storage)
+│   ├── config/s3.js             # Cloudflare R2 storage via the S3 SDK
 │   ├── config/mediaconvert.js   # AWS MediaConvert client + HLS ABR job submission
 │   ├── config/instagram.js      # Meta Instagram Graph API sync (cursor pagination)
 │   ├── config/linkedin.js       # LinkedIn feed: curated posts + og:tag enrichment
@@ -229,7 +232,7 @@ All endpoints are JSON and mounted under `/api` on the Express server. The main 
 | `/api/experience` | GET | Resume timeline |
 | `/api/gallery` | GET, GET /:id | Gallery items (photos + video) |
 | `/api/messages` | POST (public) / admin CRUD | Contact inquiries + inbox |
-| `/api/upload` | POST `multipart/form-data` | Image/video upload → AWS S3 (Multer memory + S3) |
+| `/api/upload` | POST `multipart/form-data` | Image/video upload → Cloudflare R2 |
 | `/api/stats` | GET | Dashboard analytics |
 | `/api/profile` | GET | Portfolio profile/settings |
 | `/api/instagram` | GET, GET /meta, POST /sync*, DELETE /:id* | Instagram feed (official Graph API) |

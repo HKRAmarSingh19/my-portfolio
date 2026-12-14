@@ -1,29 +1,7 @@
-/**
- * Public proxy for the owner's Codolio competitive-programming + GitHub stats.
- *
- * Codolio exposes public, CORS-open, no-auth endpoints for the CP profile and
- * the GitHub profile; GitHub's own API adds the reliable avatar + repo/follower
- * counts. We cache with a short TTL so the homepage doesn't hammer them on every
- * view and deliberately map only the fields the frontend needs. Every upstream
- * call is best-effort — on any failure we never throw to the error handler, so
- * the homepage stats band survives (falls back to stale cache or empty data).
- */
+import { cached, json, liveStats } from '../services/codingStats.js';
+
 const CODOLIO_URL = 'https://api.codolio.com/profile?userKey=hkramar73';
 const CODOLIO_GITHUB_URL = 'https://api.codolio.com/github/profile?userKey=hkramar73';
-const GITHUB_USER_URL = 'https://api.github.com/users/HKRAmarSingh19';
-const TTL = 15 * 60 * 1000; // 15 min
-let cache = { ts: 0, data: null };
-
-/** Fetch JSON best-effort; returns null on any failure so callers stay graceful. */
-const fetchJson = async (url) => {
-  try {
-    const resp = await fetch(url, { headers: { Accept: 'application/json' } });
-    if (!resp.ok) return null;
-    return await resp.json();
-  } catch {
-    return null;
-  }
-};
 
 /**
  * Reduce Codolio's nested profile into the flat shape the homepage renders.
@@ -74,14 +52,13 @@ const pick = (d) => ({
   }),
 });
 
-/** Combine Codolio GitHub payload + GitHub user payload into a clean github object. */
-const pickGithub = (gh, user) => {
+const pickGithub = (gh) => {
   const dev = gh?.developmentActivity || {};
   return {
-    handle: gh?.githubProfile ?? user?.login ?? 'HKRAmarSingh19',
-    avatar: user?.avatar_url ?? null,
-    repos: user?.public_repos ?? gh?.totalRepos ?? null,
-    followers: user?.followers ?? null,
+    handle: gh?.githubProfile ?? 'HKRAmarSingh19',
+    avatar: null,
+    repos: gh?.totalRepos ?? null,
+    followers: null,
     stars: gh?.stars ?? 0,
     issues: gh?.issues ?? 0,
     commits: gh?.commitCounts ?? 0,
@@ -98,28 +75,45 @@ const pickGithub = (gh, user) => {
   };
 };
 
-const EMPTY = { profileViews: 0, platforms: [] };
+// Codolio supplies awards, topic breakdowns and a fallback on cold starts.
+const getProfile = cached('Codolio', async () => {
+  const { data } = await json(CODOLIO_URL);
+  if (!data?.platformProfiles?.platformProfiles?.length) throw new Error('Missing profile');
+  return pick(data);
+}, 15 * 60_000);
 
-export const getCodolioStats = async (req, res) => {
+const getGithub = cached('Codolio GitHub', async () => {
+  const { data } = await json(CODOLIO_GITHUB_URL);
+  if (!data?.githubProfile) throw new Error('Missing profile');
+  return pickGithub(data);
+}, 15 * 60_000);
+
+export const getCodolioStats = async (req, res, next) => {
   try {
-    if (cache.data && Date.now() - cache.ts < TTL) {
-      return res.json({ success: true, data: cache.data, cached: true });
+    const [live, profile, github] = await Promise.all([liveStats(), getProfile(), getGithub()]);
+    const platforms = new Map(profile?.platforms.map((p) => [p.platform, p]));
+    for (const current of live.platforms) {
+      const fallback = platforms.get(current.platform);
+      platforms.set(current.platform, {
+        ...fallback,
+        ...current,
+        total: { ...fallback?.total, ...current.total },
+        activity: { ...fallback?.activity, ...current.activity },
+      });
     }
-
-    const [json, ghJson, ghUser] = await Promise.all([
-      fetchJson(CODOLIO_URL),
-      fetchJson(CODOLIO_GITHUB_URL),
-      fetchJson(GITHUB_USER_URL),
-    ]);
-
-    const data = {
-      ...pick(json?.data ?? {}),
-      github: pickGithub(ghJson?.data ?? {}, ghUser ?? {}),
-    };
-    cache = { ts: Date.now(), data };
-    res.json({ success: true, data, cached: false });
-  } catch (e) {
-    if (cache.data) return res.json({ success: true, data: cache.data, cached: true });
-    res.json({ success: true, data: EMPTY });
+    res.set('Cache-Control', 'no-store');
+    if (!platforms.size && !github && !live.github) {
+      return res.status(503).json({ success: false, message: 'Coding stats temporarily unavailable.' });
+    }
+    res.json({
+      success: true,
+      data: {
+        profileViews: profile?.profileViews ?? 0,
+        platforms: [...platforms.values()],
+        github: github || live.github ? { ...github, ...live.github } : null,
+      },
+    });
+  } catch (error) {
+    next(error);
   }
 };

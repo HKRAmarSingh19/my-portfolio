@@ -11,12 +11,18 @@ import { validate, blogPostSchema } from '../middleware/validate.js';
 
 const router = express.Router();
 
+const authorizeDrafts = (req, res, next) => {
+  if (req.query.publishedOnly !== 'false') return next();
+  res.set('Cache-Control', 'private, no-store');
+  return protect(req, res, next);
+};
+
 router.route('/')
-  .get(getBlogPosts)
+  .get(authorizeDrafts, getBlogPosts)
   .post(protect, validate(blogPostSchema), createBlogPost);
 
 router.route('/:slugOrId')
-  .get(getBlogPost);
+  .get(authorizeDrafts, getBlogPost);
 
 router.route('/:id')
   .put(protect, validate(blogPostSchema), updateBlogPost)

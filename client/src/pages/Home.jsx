@@ -84,12 +84,13 @@ export const Home = () => {
 
   const profile = profileData?.data?.data || {};
 
-  // Live competitive-programming numbers proxied from Codolio (server-cached).
-  // staleTime mirrors the server TTL — no point refetching sooner.
+  // Poll while visible and catch up when the visitor returns to this tab.
   const { data: codolioData } = useQuery({
     queryKey: ['codolioStats'],
     queryFn: () => codolioApi.getStats(),
-    staleTime: 15 * 60 * 1000,
+    staleTime: 30_000,
+    refetchInterval: 60_000,
+    refetchOnWindowFocus: true,
     retry: 1,
   });
   const codolio = codolioData?.data?.data || {};

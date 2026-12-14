@@ -3,7 +3,6 @@ import dotenv from 'dotenv';
 import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
-import rateLimit from 'express-rate-limit';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
@@ -76,15 +75,6 @@ if (process.env.NODE_ENV === 'development') {
   app.use(morgan('dev'));
 }
 
-const contactLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 10,
-  message: {
-    success: false,
-    message: 'Too many messages sent from this IP, please try again in 15 minutes.',
-  },
-});
-
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
 // In production, optionally serve the built React client (client/dist) from
@@ -119,7 +109,7 @@ app.use('/api/projects', projectRoutes);
 app.use('/api/blog', blogRoutes);
 app.use('/api/skills', skillRoutes);
 app.use('/api/messages', messageRoutes);
-app.use('/api/contact', contactLimiter, messageRoutes);
+app.use('/api/contact', messageRoutes);
 app.use('/api/experience', experienceRoutes);
 app.use('/api/stats', statsRoutes);
 app.use('/api/upload', uploadRoutes);

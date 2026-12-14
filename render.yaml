@@ -15,7 +15,8 @@
 #        CLIENT_URL           (the VERCEL frontend origin, e.g. https://xx.vercel.app —
 #                              used for CORS and as the Google OAuth redirect)
 #      OPTIONAL (only if you use the feature):
-#        GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET / GOOGLE_REDIRECT_URI, AWS_*,
+#        GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET for admin sign-in,
+#        GMAIL_TOKEN_ENCRYPTION_KEY for replies, R2_* for media uploads,
 #        INSTAGRAM_*, LINKEDIN_VANITY_NAME.
 #   4. Manual Deploy > Clear build cache & deploy. Check /api/health.
 
@@ -63,15 +64,17 @@ services:
         sync: false
       - key: GOOGLE_CLIENT_SECRET
         sync: false
-      - key: GOOGLE_REDIRECT_URI
+      - key: GMAIL_TOKEN_ENCRYPTION_KEY
         sync: false
-      - key: AWS_ACCESS_KEY_ID
+      - key: R2_ACCOUNT_ID
         sync: false
-      - key: AWS_SECRET_ACCESS_KEY
+      - key: R2_ACCESS_KEY_ID
         sync: false
-      - key: AWS_REGION
+      - key: R2_SECRET_ACCESS_KEY
         sync: false
-      - key: AWS_BUCKET
+      - key: R2_BUCKET
+        sync: false
+      - key: R2_PUBLIC_BASE_URL
         sync: false
       - key: INSTAGRAM_ACCESS_TOKEN
         sync: false

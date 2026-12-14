@@ -1,5 +1,14 @@
 import rateLimit from 'express-rate-limit';
 
+export const contactLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  message: {
+    success: false,
+    message: 'Too many messages sent from this IP, please try again in 15 minutes.',
+  },
+});
+
 // Brute-force guard for the admin login endpoints (password + Google exchange).
 // Only FAILED attempts count toward the cap (skipSuccessfulRequests), so a few
 // typos are fine but an attacker grinding credentials gets locked out for the

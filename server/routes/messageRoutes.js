@@ -8,15 +8,13 @@ import {
 } from '../controllers/messageController.js';
 import { sendMessageReply } from '../controllers/gmailController.js';
 import { protect } from '../middleware/auth.js';
+import { contactLimiter } from '../middleware/rateLimiters.js';
 import { validate, contactSchema } from '../middleware/validate.js';
 
 const router = express.Router();
 
-router.post('/submit', validate(contactSchema), createMessage);
-
-router.route('/')
-  .get(protect, getMessages)
-  .post(validate(contactSchema), createMessage);
+router.post(['/', '/submit'], contactLimiter, validate(contactSchema), createMessage);
+router.get('/', protect, getMessages);
 
 router.post('/:id/reply', protect, sendMessageReply);
 

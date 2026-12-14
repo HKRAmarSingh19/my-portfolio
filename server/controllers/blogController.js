@@ -1,14 +1,12 @@
 import BlogPost from '../models/BlogPost.js';
 import slugify from 'slugify';
 
+const visibilityFilter = (req) => req.user?.role === 'admin' ? {} : { published: true };
+
 export const getBlogPosts = async (req, res, next) => {
   try {
-    const { tag, search, publishedOnly = 'true' } = req.query;
-    let query = {};
-
-    if (publishedOnly === 'true') {
-      query.published = true;
-    }
+    const { tag, search } = req.query;
+    const query = visibilityFilter(req);
 
     if (tag) {
       query.tags = { $in: [new RegExp(tag, 'i')] };
@@ -37,14 +35,15 @@ export const getBlogPosts = async (req, res, next) => {
 export const getBlogPost = async (req, res, next) => {
   try {
     const { slugOrId } = req.params;
+    const visibility = visibilityFilter(req);
     let post;
 
     if (slugOrId.match(/^[0-9a-fA-F]{24}$/)) {
-      post = await BlogPost.findById(slugOrId);
+      post = await BlogPost.findOne({ _id: slugOrId, ...visibility });
     }
 
     if (!post) {
-      post = await BlogPost.findOne({ slug: slugOrId });
+      post = await BlogPost.findOne({ slug: slugOrId, ...visibility });
     }
 
     if (!post) {
