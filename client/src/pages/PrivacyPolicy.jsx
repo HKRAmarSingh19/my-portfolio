@@ -150,43 +150,43 @@ const PrivacyPolicy = () => {
   ];
 
   return (
-    <main className="min-h-screen bg-white px-5 pb-20 pt-28 text-slate-800 sm:px-8">
+    <main className="min-h-screen bg-white dark:bg-background-dark px-5 pb-20 pt-28 text-slate-800 dark:text-neutral-200 sm:px-8">
       <div className="mx-auto max-w-4xl">
-        <span className="mb-5 inline-block text-xs font-bold uppercase tracking-[0.3em] text-slate-500">
+        <span className="mb-5 inline-block text-xs font-bold uppercase tracking-[0.3em] text-slate-500 dark:text-neutral-400">
           Legal
         </span>
 
-        <h1 className="text-4xl font-bold tracking-tight text-slate-950 sm:text-5xl md:text-6xl">
+        <h1 className="text-4xl font-bold tracking-tight text-slate-950 dark:text-white sm:text-5xl md:text-6xl">
           Privacy Policy
         </h1>
 
-        <p className="mt-5 text-sm text-slate-500">
+        <p className="mt-5 text-sm text-slate-500 dark:text-neutral-400">
           Last updated: November 8, 2026
         </p>
 
-        <div className="my-10 border-l-4 border-slate-900 bg-slate-50 p-6 sm:p-8">
-          <p className="text-base leading-8 text-slate-600">
+        <div className="my-10 border-l-4 border-slate-900 bg-slate-50 dark:border-indigo-400 dark:bg-neutral-900 p-6 sm:p-8">
+          <p className="text-base leading-8 text-slate-600 dark:text-neutral-300">
             Welcome to HKR Amar Singh's personal portfolio. Your privacy
             matters. This policy explains what information may be collected
             and how it is used when you visit this website.
           </p>
         </div>
 
-        <div className="divide-y divide-slate-200">
+        <div className="divide-y divide-slate-200 dark:divide-neutral-800">
           {sections.map((section) => (
             <section key={section.title} className="py-8 first:pt-0">
-              <h2 className="mb-4 text-xl font-semibold tracking-tight text-slate-900 sm:text-2xl">
+              <h2 className="mb-4 text-xl font-semibold tracking-tight text-slate-900 dark:text-white sm:text-2xl">
                 {section.title}
               </h2>
 
-              <div className="space-y-4 text-[15px] leading-8 text-slate-600 [&_ul]:list-disc [&_ul]:space-y-2 [&_ul]:pl-6 [&_a]:text-blue-600 [&_a]:underline [&_a]:underline-offset-4">
+              <div className="space-y-4 text-[15px] leading-8 text-slate-600 dark:text-neutral-300 [&_ul]:list-disc [&_ul]:space-y-2 [&_ul]:pl-6 [&_a]:text-blue-600 dark:[&_a]:text-indigo-300 [&_a]:underline [&_a]:underline-offset-4">
                 {section.content}
               </div>
             </section>
           ))}
         </div>
 
-        <footer className="mt-10 border-t border-slate-200 pt-6 text-sm text-slate-500">
+        <footer className="mt-10 border-t border-slate-200 dark:border-neutral-800 pt-6 text-sm text-slate-500 dark:text-neutral-400">
           © {new Date().getFullYear()} HKR Amar Singh. All rights reserved.
         </footer>
       </div>

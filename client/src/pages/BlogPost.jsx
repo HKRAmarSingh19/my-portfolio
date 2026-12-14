@@ -2,9 +2,7 @@ import React, { useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Clock, Calendar, Share2, Check, Eye, BookOpen } from 'lucide-react';
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
-import rehypeHighlight from 'rehype-highlight';
+import ArticleContent from '../components/common/ArticleContent';
 import { blogApi } from '../api/client';
 import PageTransition from '../components/layout/PageTransition';
 import SEO from '../components/common/SEO';
@@ -126,11 +124,7 @@ export const BlogPost = () => {
           </p>
         )}
 
-        <div className="prose-editorial">
-          <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeHighlight]}>
-            {post.content}
-          </ReactMarkdown>
-        </div>
+        <ArticleContent value={post.content} format={post.contentFormat} />
 
         <div className="relative flex flex-col items-start justify-between gap-4 rounded-3xl border border-neutral-200/80 dark:border-neutral-800/80 bg-neutral-50 dark:bg-neutral-900/60 p-6 sm:flex-row sm:items-center">
           <div className="flex items-center gap-3">

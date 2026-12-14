@@ -1,0 +1,80 @@
+.writing-editor {
+  @apply overflow-hidden rounded-xl border border-neutral-700 bg-neutral-900 text-neutral-100;
+}
+
+.writing-tools, .insert-panel {
+  @apply flex flex-wrap items-center gap-1 border-b border-neutral-700 p-2 text-xs;
+}
+
+.writing-tools > div {
+  @apply flex flex-wrap items-center gap-0.5;
+}
+
+.writing-tools button {
+  @apply flex h-8 min-w-8 items-center justify-center rounded-md px-2 text-neutral-300 hover:bg-neutral-700 hover:text-white disabled:opacity-40;
+}
+
+.writing-tools button[aria-pressed="true"] {
+  @apply bg-indigo-500/25 text-indigo-300;
+}
+
+.writing-tools select, .insert-panel input, .insert-panel select {
+  @apply h-8 rounded-md border border-neutral-700 bg-neutral-950 px-1.5 text-xs text-neutral-200;
+}
+
+.insert-panel {
+  @apply gap-3 bg-neutral-800;
+}
+
+.insert-panel input {
+  @apply min-w-32 flex-1;
+}
+
+.writing-editor :is(button, input, select, label):focus-visible,
+.writing-tools label:focus-within {
+  @apply outline outline-2 outline-indigo-400;
+}
+
+.writing-panes {
+  @apply grid min-h-0 flex-1 gap-px bg-neutral-700;
+}
+
+.writing-pane {
+  @apply min-w-0 overflow-auto bg-white dark:bg-neutral-950;
+  height: clamp(18rem, 45vh, 36rem);
+}
+
+.writing-pane .rich-document {
+  @apply min-h-full p-5 outline-none sm:p-8;
+}
+
+.writing-pane .is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  @apply pointer-events-none float-left h-0 text-neutral-400;
+}
+
+.writing-pane .ProseMirror-selectednode {
+  @apply outline outline-2 outline-offset-2 outline-indigo-500;
+}
+
+.writing-pane .selectedCell {
+  @apply bg-indigo-500/20;
+}
+
+.writing-expanded {
+  @apply fixed inset-0 z-50 flex flex-col overflow-auto rounded-none border-0;
+  height: 100dvh;
+}
+
+.writing-expanded .writing-panes {
+  min-height: 12rem;
+  grid-auto-rows: minmax(0, 1fr);
+}
+
+.writing-expanded .writing-pane {
+  height: auto;
+}
+
+.writing-expanded .rich-document {
+  @apply mx-auto max-w-4xl;
+}

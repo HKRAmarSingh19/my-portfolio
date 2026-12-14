@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { Routes, Route, useLocation } from 'react-router-dom';
+import React, { useState, useEffect, useLayoutEffect } from 'react';
+import { Routes, Route, Outlet, useLocation } from 'react-router-dom';
 import { AnimatePresence } from 'framer-motion';
 
 import PrivacyPolicy from "./pages/PrivacyPolicy";
@@ -42,6 +42,15 @@ import ManageLinkedIn from './pages/admin/ManageLinkedIn';
 import Messages from './pages/admin/Messages';
 import Analytics from './pages/admin/Analytics';
 
+
+function LegalPageLayout() {
+  const { key } = useLocation();
+  useLayoutEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+  }, [key]);
+
+  return <Outlet />;
+}
 
 export function App() {
   const location = useLocation();
@@ -102,14 +111,10 @@ export function App() {
                 <Route path="/contact" element={<Contact />} />
 
                 {/* Public legal pages */}
-                <Route
-                  path="/privacy-policy"
-                  element={<PrivacyPolicy />}
-                />
-                <Route
-                  path="/terms"
-                  element={<Terms />}
-                />
+                <Route element={<LegalPageLayout />}>
+                  <Route path="/privacy-policy" element={<PrivacyPolicy />} />
+                  <Route path="/terms" element={<Terms />} />
+                </Route>
 
                 <Route path="dashboard" element={<Dashboard />} />
 

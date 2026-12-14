@@ -2,13 +2,14 @@ import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Plus, Edit2, Trash2, Eye, BookOpen, X, Check, Globe } from 'lucide-react';
 import { blogApi } from '../../api/client';
-import MarkdownEditor from '../../components/admin/MarkdownEditor';
+import WritingEditor from '../../components/admin/WritingEditor';
 import SEO from '../../components/common/SEO';
 
 const emptyPost = {
   title: '',
   excerpt: '',
-  content: '# Article Title\n\nWrite your markdown content here...',
+  content: '',
+  contentFormat: 'html',
   coverImage: '',
   tags: '',
   published: false,
@@ -20,6 +21,7 @@ export const ManageBlog = () => {
   const [editingId, setEditingId] = useState(null);
   const [formState, setFormState] = useState(emptyPost);
   const [feedback, setFeedback] = useState(null);
+  const [uploading, setUploading] = useState(false);
 
   const { data, isLoading } = useQuery({
     queryKey: ['adminBlogPosts'],
@@ -47,6 +49,7 @@ export const ManageBlog = () => {
       queryClient.invalidateQueries({ queryKey: ['adminBlogPosts'] });
       queryClient.invalidateQueries({ queryKey: ['blog'] });
       queryClient.invalidateQueries({ queryKey: ['recentBlog'] });
+      queryClient.invalidateQueries({ queryKey: ['blogPost'] });
       setModalOpen(false);
       setEditingId(null);
       setFormState(emptyPost);
@@ -67,17 +70,20 @@ export const ManageBlog = () => {
   });
 
   const handleOpenAdd = () => {
+    createMutation.reset();
     setEditingId(null);
     setFormState(emptyPost);
     setModalOpen(true);
   };
 
   const handleOpenEdit = (post) => {
+    updateMutation.reset();
     setEditingId(post._id);
     setFormState({
       title: post.title || '',
       excerpt: post.excerpt || '',
       content: post.content || '',
+      contentFormat: post.contentFormat || 'markdown',
       coverImage: post.coverImage || '',
       tags: Array.isArray(post.tags) ? post.tags.join(', ') : '',
       published: !!post.published,
@@ -85,8 +91,11 @@ export const ManageBlog = () => {
     setModalOpen(true);
   };
 
+  const save = editingId ? updateMutation : createMutation;
+  const busy = uploading || save.isPending;
   const handleSubmit = (e) => {
     e.preventDefault();
+    if (busy || !formState.content.trim()) return;
     const payload = {
       ...formState,
       tags: formState.tags
@@ -218,7 +227,7 @@ export const ManageBlog = () => {
               <h3 className="text-lg font-sans font-bold text-white">
                 {editingId ? 'Edit Blog Post' : 'Compose New Article'}
               </h3>
-              <button onClick={() => setModalOpen(false)} className="text-neutral-400 hover:text-white">
+              <button disabled={busy} onClick={() => setModalOpen(false)} className="text-neutral-400 hover:text-white">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -282,11 +291,14 @@ export const ManageBlog = () => {
 
               <div>
                 <label className="block text-xs font-mono uppercase tracking-wider text-neutral-400 mb-2">
-                  Markdown Content
+                  Article content *
                 </label>
-                <MarkdownEditor
+                <WritingEditor
                   value={formState.content}
-                  onChange={(val) => setFormState({ ...formState, content: val })}
+                  format={formState.contentFormat}
+                  onChange={(content, contentFormat) => setFormState((prev) => ({ ...prev, content, contentFormat }))}
+                  uploading={uploading}
+                  setUploading={setUploading}
                 />
               </div>
 
@@ -302,9 +314,13 @@ export const ManageBlog = () => {
                 </label>
               </div>
 
+              {save.isError && <p role="alert" className="text-sm text-red-300">
+                {save.error.response?.data?.errors?.[0]?.message || save.error.response?.data?.message || 'Could not save this post. Please try again.'}
+              </p>}
               <div className="pt-4 border-t border-neutral-800 flex justify-end gap-3">
                 <button
                   type="button"
+                  disabled={busy}
                   onClick={() => setModalOpen(false)}
                   className="px-4 py-2 text-xs font-mono text-neutral-400 hover:text-white"
                 >
@@ -312,10 +328,10 @@ export const ManageBlog = () => {
                 </button>
                 <button
                   type="submit"
-                  disabled={createMutation.isPending || updateMutation.isPending}
+                  disabled={busy || !formState.content.trim()}
                   className="px-5 py-2.5 bg-white text-neutral-950 font-semibold text-xs rounded-xl hover:bg-neutral-200 transition-colors disabled:opacity-50"
                 >
-                  {editingId ? 'Update Post' : 'Save & Publish'}
+                  {formState.published ? (editingId ? 'Update Post' : 'Save & Publish') : 'Save Draft'}
                 </button>
               </div>
             </form>

@@ -22,6 +22,7 @@ const projectSchema = new mongoose.Schema(
       type: String,
       default: '',
     },
+    contentFormat: { type: String, enum: ['markdown', 'html'], default: 'markdown' },
     category: {
       type: String,
       default: 'Full Stack',

@@ -3,9 +3,7 @@ import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
 import { ArrowLeft, ArrowUpRight, Github, Layers, Calendar, Share2, Check } from 'lucide-react';
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
-import rehypeHighlight from 'rehype-highlight';
+import ArticleContent from '../components/common/ArticleContent';
 import { projectsApi } from '../api/client';
 import PageTransition from '../components/layout/PageTransition';
 import SEO from '../components/common/SEO';
@@ -205,11 +203,7 @@ export const ProjectDetail = () => {
         )}
 
         {project.longDescription && (
-          <div className="prose-editorial">
-            <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeHighlight]}>
-              {project.longDescription}
-            </ReactMarkdown>
-          </div>
+          <ArticleContent value={project.longDescription} format={project.contentFormat} />
         )}
 
         <div className="relative flex flex-col justify-between gap-6 overflow-hidden rounded-3xl border border-neutral-800 bg-neutral-900 p-8 text-white sm:flex-row sm:items-center">

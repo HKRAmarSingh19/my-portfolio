@@ -54,7 +54,20 @@
   .prose-editorial code { @apply font-mono text-sm bg-neutral-100 dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 px-1.5 py-0.5 rounded; }
   .prose-editorial pre { @apply rounded-xl overflow-x-auto my-6 p-4 bg-neutral-950 border border-neutral-800 text-sm; }
   .prose-editorial pre code { @apply bg-transparent text-neutral-100 p-0; }
-  .prose-editorial img { @apply rounded-2xl my-8 w-full; }
+  .prose-editorial img { @apply rounded-2xl my-8; }
+  .prose-editorial img:not([width]) { @apply w-full; }
+  .rich-document { overflow-wrap: anywhere; white-space: pre-wrap; }
+  .rich-document > :first-child { margin-top: 0; }
+  .rich-document p:empty::after { content: '\00a0'; }
+  .rich-document h4, .rich-document h5, .rich-document h6 { @apply mb-2 mt-4 font-semibold; }
+  .rich-document h4 { @apply text-lg; }
+  .rich-document h6 { @apply text-sm; }
+  .rich-document hr { @apply my-6 border-neutral-300 dark:border-neutral-700; }
+  .rich-document img { @apply mx-auto h-auto max-w-full; }
+  .rich-document :is(li, td, th) > p { margin-bottom: 0; }
+  .rich-document table { display: table; table-layout: fixed; }
+  .rich-document th { text-transform: none; }
+  .rich-document :is(td, th) { @apply px-2 align-top; }
   .prose-editorial table { @apply block w-full overflow-x-auto border-collapse text-sm my-6; }
   .prose-editorial th { @apply font-mono text-xs uppercase tracking-wider bg-neutral-100 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 px-4 py-2 text-left text-neutral-600 dark:text-neutral-400; }
   .prose-editorial td { @apply border border-neutral-200 dark:border-neutral-800 px-4 py-2 text-neutral-700 dark:text-neutral-300; }

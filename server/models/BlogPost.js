@@ -20,8 +20,9 @@ const blogPostSchema = new mongoose.Schema(
     },
     content: {
       type: String,
-      required: [true, 'Markdown content is required'],
+      required: [true, 'Article content is required'],
     },
+    contentFormat: { type: String, enum: ['markdown', 'html'], default: 'markdown' },
     coverImage: {
       type: String,
       default: '',
@@ -59,8 +60,7 @@ blogPostSchema.pre('save', function (next) {
   }
 
   if (this.isModified('content')) {
-    const wordCount = this.content.trim().split(/\s+/).length;
-    this.readingTime = Math.max(1, Math.ceil(wordCount / 200));
+    this.readingTime = readingTime(this.content, this.contentFormat);
   }
 
   if (this.isModified('published') && this.published && !this.publishedAt) {
@@ -69,6 +69,11 @@ blogPostSchema.pre('save', function (next) {
 
   next();
 });
+
+export function readingTime(content, format) {
+  const text = format === 'html' ? content.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ') : content;
+  return Math.max(1, Math.ceil(text.trim().split(/\s+/).length / 200));
+}
 
 const BlogPost = mongoose.model('BlogPost', blogPostSchema);
 export default BlogPost;

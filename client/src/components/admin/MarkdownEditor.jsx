@@ -1,15 +1,16 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import rehypeHighlight from 'rehype-highlight';
 import { Eye, Edit3, Sparkles } from 'lucide-react';
 
-export const MarkdownEditor = ({ value, onChange, placeholder = 'Write your markdown content here...' }) => {
+export const MarkdownEditor = ({ value, onChange, onConvert, placeholder = 'Write your markdown content here...' }) => {
   const [tab, setTab] = useState('write');
+  const preview = useRef(null);
 
   return (
     <div className="border border-neutral-800 rounded-xl overflow-hidden bg-neutral-900">
-      <div className="flex items-center justify-between px-4 py-2.5 bg-neutral-950 border-b border-neutral-800 text-xs font-mono">
+      <div className="flex flex-wrap gap-2 items-center justify-between px-4 py-2.5 bg-neutral-950 border-b border-neutral-800 text-xs font-mono">
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -42,7 +43,10 @@ export const MarkdownEditor = ({ value, onChange, placeholder = 'Write your mark
             <span>Side-by-Side</span>
           </button>
         </div>
-        <span className="text-neutral-500 text-[11px]">Markdown & GFM supported</span>
+        <button type="button" className="rounded-lg bg-indigo-500/15 px-3 py-2 text-indigo-300 hover:bg-indigo-500/25"
+          onClick={() => onConvert(preview.current?.innerHTML || '')}>
+          {value ? 'Convert to rich text' : 'Use rich text'}
+        </button>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2">
@@ -58,10 +62,9 @@ export const MarkdownEditor = ({ value, onChange, placeholder = 'Write your mark
           </div>
         )}
 
-        {(tab === 'preview' || tab === 'split') && (
-          <div className={`p-4 overflow-y-auto max-h-[500px] bg-neutral-900/50 ${tab === 'preview' ? 'col-span-full min-h-[320px]' : ''}`}>
+          <div hidden={tab === 'write'} className={`p-4 overflow-y-auto max-h-[500px] bg-neutral-900/50 ${tab === 'preview' ? 'col-span-full min-h-[320px]' : ''}`}>
             {value ? (
-              <div className="prose-editorial prose-invert max-w-none text-sm">
+              <div ref={preview} className="prose-editorial prose-invert max-w-none text-sm">
                 <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeHighlight]}>
                   {value}
                 </ReactMarkdown>
@@ -72,7 +75,6 @@ export const MarkdownEditor = ({ value, onChange, placeholder = 'Write your mark
               </div>
             )}
           </div>
-        )}
       </div>
     </div>
   );

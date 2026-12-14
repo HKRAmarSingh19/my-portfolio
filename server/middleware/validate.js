@@ -55,6 +55,7 @@ export const projectSchema = z.object({
     title: z.string().min(2, 'Project title is required'),
     description: z.string().min(5, 'Short description is required'),
     longDescription: z.string().optional(),
+    contentFormat: z.enum(['markdown', 'html']).optional(),
     category: z.string().optional(),
     techStack: z.array(z.string()).optional(),
     images: z.array(z.string()).optional(),
@@ -70,11 +71,14 @@ export const blogPostSchema = z.object({
   body: z.object({
     title: z.string().min(2, 'Title is required'),
     excerpt: z.string().min(5, 'Excerpt is required'),
-    content: z.string().min(10, 'Markdown content is required'),
+    content: z.string().trim().min(1, 'Article content is required'),
+    contentFormat: z.enum(['markdown', 'html']).optional(),
     coverImage: z.string().optional(),
     tags: z.array(z.string()).optional(),
     published: z.boolean().optional(),
-  }),
+  }).refine((post) => post.contentFormat === 'html'
+    ? /<img\s/i.test(post.content) || !!post.content.replace(/<[^>]*>|&nbsp;/g, '').trim()
+    : post.content.length >= 10, { path: ['content'], message: 'Add article content before saving.' }),
 });
 
 export const skillSchema = z.object({

@@ -2,12 +2,14 @@ import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Plus, Edit2, Trash2, ExternalLink, Sparkles, X, Check, FolderGit2 } from 'lucide-react';
 import { projectsApi } from '../../api/client';
+import WritingEditor from '../../components/admin/WritingEditor';
 import SEO from '../../components/common/SEO';
 
 const emptyProject = {
   title: '',
   description: '',
   longDescription: '',
+  contentFormat: 'html',
   category: 'Full Stack',
   techStack: '',
   coverImage: '',
@@ -22,6 +24,7 @@ export const ManageProjects = () => {
   const [editingId, setEditingId] = useState(null);
   const [formState, setFormState] = useState(emptyProject);
   const [feedback, setFeedback] = useState(null);
+  const [uploading, setUploading] = useState(false);
 
   const { data, isLoading } = useQuery({
     queryKey: ['adminProjects'],
@@ -49,6 +52,7 @@ export const ManageProjects = () => {
       queryClient.invalidateQueries({ queryKey: ['adminProjects'] });
       queryClient.invalidateQueries({ queryKey: ['projects'] });
       queryClient.invalidateQueries({ queryKey: ['featuredProjects'] });
+      queryClient.invalidateQueries({ queryKey: ['project'] });
       setModalOpen(false);
       setEditingId(null);
       setFormState(emptyProject);
@@ -69,17 +73,20 @@ export const ManageProjects = () => {
   });
 
   const handleOpenAdd = () => {
+    createMutation.reset();
     setEditingId(null);
     setFormState(emptyProject);
     setModalOpen(true);
   };
 
   const handleOpenEdit = (project) => {
+    updateMutation.reset();
     setEditingId(project._id);
     setFormState({
       title: project.title || '',
       description: project.description || '',
       longDescription: project.longDescription || '',
+      contentFormat: project.longDescription ? project.contentFormat || 'markdown' : 'html',
       category: project.category || 'Full Stack',
       techStack: Array.isArray(project.techStack) ? project.techStack.join(', ') : '',
       coverImage: project.coverImage || '',
@@ -90,8 +97,11 @@ export const ManageProjects = () => {
     setModalOpen(true);
   };
 
+  const save = editingId ? updateMutation : createMutation;
+  const busy = uploading || save.isPending;
   const handleSubmit = (e) => {
     e.preventDefault();
+    if (busy) return;
     const payload = {
       ...formState,
       techStack: formState.techStack
@@ -216,12 +226,12 @@ export const ManageProjects = () => {
 
       {modalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm overflow-y-auto">
-          <div className="w-full max-w-2xl bg-neutral-900 border border-neutral-800 rounded-3xl p-6 sm:p-8 space-y-6 max-h-[90vh] overflow-y-auto">
+          <div className="w-full max-w-4xl bg-neutral-900 border border-neutral-800 rounded-3xl p-6 sm:p-8 space-y-6 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-neutral-800 pb-4">
               <h3 className="text-lg font-sans font-bold text-white">
                 {editingId ? 'Edit Project' : 'Create New Project'}
               </h3>
-              <button onClick={() => setModalOpen(false)} className="text-neutral-400 hover:text-white">
+              <button disabled={busy} onClick={() => setModalOpen(false)} className="text-neutral-400 hover:text-white">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -340,20 +350,24 @@ export const ManageProjects = () => {
 
               <div>
                 <label className="block text-xs font-mono uppercase tracking-wider text-neutral-400 mb-1">
-                  Long Description / Case Study (Markdown)
+                  Long description / Case study
                 </label>
-                <textarea
-                  rows={6}
+                <WritingEditor
                   value={formState.longDescription}
-                  onChange={(e) => setFormState({ ...formState, longDescription: e.target.value })}
-                  placeholder="Detailed architecture notes, technical highlights..."
-                  className="w-full px-4 py-2.5 bg-neutral-950 border border-neutral-800 rounded-xl text-white text-sm font-mono focus:outline-none focus:border-indigo-500 resize-y"
+                  format={formState.contentFormat}
+                  onChange={(longDescription, contentFormat) => setFormState((prev) => ({ ...prev, longDescription, contentFormat }))}
+                  uploading={uploading}
+                  setUploading={setUploading}
                 />
               </div>
 
+              {save.isError && <p role="alert" className="text-sm text-red-300">
+                {save.error.response?.data?.errors?.[0]?.message || save.error.response?.data?.message || 'Could not save this project. Please try again.'}
+              </p>}
               <div className="pt-4 border-t border-neutral-800 flex justify-end gap-3">
                 <button
                   type="button"
+                  disabled={busy}
                   onClick={() => setModalOpen(false)}
                   className="px-4 py-2 text-xs font-mono text-neutral-400 hover:text-white"
                 >
@@ -361,7 +375,7 @@ export const ManageProjects = () => {
                 </button>
                 <button
                   type="submit"
-                  disabled={createMutation.isPending || updateMutation.isPending}
+                  disabled={busy}
                   className="px-5 py-2.5 bg-white text-neutral-950 font-semibold text-xs rounded-xl hover:bg-neutral-200 transition-colors disabled:opacity-50"
                 >
                   {editingId ? 'Save Changes' : 'Create Project'}

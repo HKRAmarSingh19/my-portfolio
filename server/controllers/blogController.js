@@ -1,4 +1,4 @@
-import BlogPost from '../models/BlogPost.js';
+import BlogPost, { readingTime } from '../models/BlogPost.js';
 import slugify from 'slugify';
 
 const visibilityFilter = (req) => req.user?.role === 'admin' ? {} : { published: true };
@@ -94,8 +94,7 @@ export const updateBlogPost = async (req, res, next) => {
     }
 
     if (req.body.content) {
-      const wordCount = req.body.content.trim().split(/\s+/).length;
-      req.body.readingTime = Math.max(1, Math.ceil(wordCount / 200));
+      req.body.readingTime = readingTime(req.body.content, req.body.contentFormat ?? post.contentFormat);
     }
 
     if (req.body.published === true && !post.published && !post.publishedAt) {
