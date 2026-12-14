@@ -17,7 +17,7 @@
 }
 
 @layer components {
-  /* 365 days span 53 calendar weeks. Wrap after week 27 on narrow cards. */
+  /* Leap years starting on Saturday span 54 weeks. Wrap after week 27 on phones. */
   .activity-heatmap {
     --cell-gap: clamp(2px, 0.55cqw, 4px);
     display: grid;
@@ -37,7 +37,7 @@
   .heatmap-midpoint { right: 0; }
 
   @container (min-width: 36rem) {
-    .activity-heatmap { grid-template-columns: 1.5rem repeat(53, minmax(0, 1fr)); }
+    .activity-heatmap { grid-template-columns: 1.5rem repeat(var(--week-count), minmax(0, 1fr)); }
     .heatmap-repeat { display: none; }
     .heatmap-midpoint { right: auto; }
   }

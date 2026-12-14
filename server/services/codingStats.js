@@ -52,12 +52,22 @@ const leetcodeQuery = `
   }
 `;
 
-const getLeetcode = cached('LeetCode', async () => {
+async function leetcodeData(query, variables = {}) {
   const { data } = await json('https://leetcode.com/graphql/', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Referer: 'https://leetcode.com/' },
-    body: JSON.stringify({ query: leetcodeQuery, variables: { username: leetcode } }),
+    body: JSON.stringify({ query, variables: { username: leetcode, ...variables } }),
   });
+  return data;
+}
+
+function submissionDays(calendar) {
+  return Object.entries(JSON.parse(calendar))
+    .map(([time, count]) => ({ day: Number(time) * 1000, count }));
+}
+
+const getLeetcode = cached('LeetCode', async () => {
+  const data = await leetcodeData(leetcodeQuery);
   const { submitStatsGlobal, userCalendar } = data.matchedUser;
   const total = {};
   for (const { difficulty, count } of submitStatsGlobal.acSubmissionNum) {
@@ -77,8 +87,7 @@ const getLeetcode = cached('LeetCode', async () => {
     activity: {
       maxStreak: userCalendar.streak,
       totalActiveDays: userCalendar.totalActiveDays,
-      days: Object.entries(JSON.parse(userCalendar.submissionCalendar))
-        .map(([time, count]) => ({ day: Number(time) * 1000, count })),
+      days: submissionDays(userCalendar.submissionCalendar),
     },
   };
 });
@@ -158,8 +167,9 @@ const getCodeforcesProfile = cached('Codeforces profile', async () => {
   return { rank: user.rank, photo: user.titlePhoto };
 }, 300_000);
 
-const getContributions = cached('GitHub contributions', async () => {
-  const html = await (await request(`https://github.com/users/${github}/contributions`, {
+async function githubCalendar(year) {
+  const range = year ? `?from=${year}-01-01&to=${year}-12-31` : '';
+  const html = await (await request(`https://github.com/users/${github}/contributions${range}`, {
     headers: { 'Accept-Language': 'en' },
   })).text();
   const dates = new Map();
@@ -172,12 +182,41 @@ const getContributions = cached('GitHub contributions', async () => {
   }
   const counts = Object.values(activity);
   if (counts.length < 365 || counts.length !== dates.size) throw new Error('Incomplete calendar');
+  if (year && !(Date.UTC(year, 0, 1) in activity && Date.UTC(year, 11, 31) in activity)) {
+    throw new Error('Unexpected calendar range');
+  }
+  return activity;
+}
+
+const getContributions = cached('GitHub contributions', async () => {
+  const activity = await githubCalendar();
+  const counts = Object.values(activity);
   return {
     activity,
     totalContributions: counts.reduce((sum, count) => sum + count, 0),
     activeDays: counts.filter(Boolean).length,
   };
 });
+
+// CodeChef and Codeforces already include historical submissions in the live feeds.
+// GitHub and LeetCode require a separate request for each completed year.
+const pastCalendars = new Map();
+export function pastActivity(year) {
+  if (!pastCalendars.has(year)) {
+    pastCalendars.set(year, cached(`Activity ${year}`, async () => {
+      const [activity, data] = await Promise.all([
+        githubCalendar(year),
+        leetcodeData(`query Calendar($username: String!, $year: Int!) {
+          matchedUser(username: $username) {
+            userCalendar(year: $year) { submissionCalendar }
+          }
+        }`, { year }),
+      ]);
+      return { github: activity, leetcode: submissionDays(data.matchedUser.userCalendar.submissionCalendar) };
+    }, 24 * 60 * 60_000));
+  }
+  return pastCalendars.get(year)();
+}
 
 // Space out REST calls to stay within GitHub's anonymous request budget.
 const getGithubUser = cached('GitHub profile', async () => {

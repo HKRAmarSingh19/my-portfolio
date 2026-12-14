@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { codolioApi } from '../../api/client';
 import { motion } from 'framer-motion';
 import { ArrowUpRight, Code2, Flame, BarChart3, Trophy, Github } from 'lucide-react';
 import { SITE } from '../../constants/site';
@@ -10,7 +12,7 @@ import Counter from '../common/Counter';
  *
  * A full-width merged card leads with TOTAL solved across platforms plus a
  * compact contest summary (total contests + per-platform breakdown), then a
- * 365-day contribution heatmap (each day coloured by whichever platform had the
+ * calendar-year contribution heatmap (each day coloured by whichever platform had the
  * most activity that day) and streak/active-day counters.
  * Below, a GitHub circular badge + a rating card per platform. Pure CSS/Tailwind.
  */
@@ -73,22 +75,25 @@ const fmtDate = (ms) =>
   ms ? new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
 
 // Keep each weekday on the same row, including the two partial weeks.
-const heatmapGrid = (sources) => {
+const heatmapGrid = (sources, year) => {
   const weeks = [];
-  const date = new Date();
-  date.setDate(date.getDate() - 364);
-  const month = new Intl.DateTimeFormat('en', { month: 'short' });
-  for (let i = 0; i < 365; i++) {
-    const weekday = date.getDay();
-    if (i === 0 || weekday === 0) {
+  const date = new Date(Date.UTC(year, 0, 1));
+  const month = new Intl.DateTimeFormat('en', { month: 'short', timeZone: 'UTC' });
+  const today = Date.now();
+  let activeDays = 0;
+  let streak = 0;
+  let maxStreak = 0;
+  while (date.getUTCFullYear() === year) {
+    const weekday = date.getUTCDay();
+    if (!weeks.length || weekday === 0) {
       weeks.push({ cells: [] });
     }
     const week = weeks[weeks.length - 1];
-    if (date.getDate() === 1 || (i === 0 && date.getDate() <= 14)) {
+    if (date.getUTCDate() === 1) {
       week.label = month.format(date);
     }
 
-    const key = `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
+    const key = date.getTime();
     let platform = null;
     let highest = 0;
     for (const source of sources) {
@@ -97,10 +102,13 @@ const heatmapGrid = (sources) => {
         platform = source.platform;
       }
     }
-    week.cells.push({ key, weekday, platform, date: date.toDateString() });
-    date.setDate(date.getDate() + 1);
+    if (platform) activeDays++;
+    streak = platform ? streak + 1 : 0;
+    maxStreak = Math.max(maxStreak, streak);
+    week.cells.push({ key, weekday, platform, date: date.toISOString().slice(0, 10), future: key > today });
+    date.setUTCDate(date.getUTCDate() + 1);
   }
-  return weeks;
+  return { weeks, activeDays, maxStreak };
 };
 
 const Weekdays = ({ repeated = false }) => (
@@ -221,8 +229,19 @@ const LeetCodeCircle = ({ leet }) => {
   );
 };
 
-/** Merged card: TOTAL solved + contest summary + 365-day heatmap + streak/day counters. */
-const TotalCard = ({ platforms, leet, github, others }) => {
+/** Lifetime totals and an independently selectable calendar year. */
+const TotalCard = ({ platforms, leet, github, others, firstYear }) => {
+  const currentYear = new Date().getUTCFullYear();
+  const [selection, setSelection] = useState(null);
+  const year = selection ?? currentYear;
+  const years = Array.from({ length: currentYear - firstYear + 1 }, (_, i) => currentYear - i);
+  const history = useQuery({
+    queryKey: ['codingActivity', year],
+    queryFn: async () => (await codolioApi.getActivity(year)).data.data,
+    enabled: year < currentYear,
+    staleTime: 24 * 60 * 60_000,
+  });
+  const unavailable = year < currentYear && !history.data;
   const solved = platforms.filter((p) => p.platform !== 'geeksforgeeks' && p.total?.total);
   if (!solved.length && !leet) return null;
   const grand = solved.reduce((a, p) => a + p.total.total, 0);
@@ -238,38 +257,15 @@ const TotalCard = ({ platforms, leet, github, others }) => {
     }));
   const totalContests = contestPlatforms.reduce((a, p) => a + p.count, 0);
 
-  const toDayMap = (days) => {
-    const m = {};
-    for (const d of days || []) {
-      const dt = new Date(d.day ?? d);
-      m[`${dt.getFullYear()}-${dt.getMonth()}-${dt.getDate()}`] = d.count ?? 1;
-    }
-    return m;
-  };
-  const ghMap = github?.activity
-    ? Object.entries(github.activity).reduce((m, [t, c]) => {
-        const dt = new Date(Number(t));
-        m[`${dt.getFullYear()}-${dt.getMonth()}-${dt.getDate()}`] = c;
-        return m;
-      }, {})
-    : {};
+  const toDayMap = (days = []) => Object.fromEntries(days.map(({ day, count }) => [day, count]));
 
   // All sources for the heatmap: LC/CC/CF + GitHub (each a distinct colour).
   const sources = [
-    ...(leet ? [{ platform: 'leetcode', map: toDayMap(leet.activity?.days) }] : []),
+    { platform: 'leetcode', map: toDayMap(history.data?.leetcode ?? leet?.activity?.days) },
     ...(others || []).map((p) => ({ platform: p.platform, map: toDayMap(p.activity?.days) })),
-    { platform: 'github', map: ghMap },
-  ].filter((s) => Object.keys(s.map).length);
-
-  const weeks = heatmapGrid(sources);
-
-  // Combined active days = unique days where ANY platform had activity.
-  const activeDays = new Set();
-  for (const { map } of sources) {
-    for (const [day, count] of Object.entries(map)) {
-      if (count) activeDays.add(day);
-    }
-  }
+    { platform: 'github', map: history.data?.github ?? github?.activity ?? {} },
+  ];
+  const { weeks, activeDays, maxStreak } = heatmapGrid(sources, year);
 
   return (
     <motion.div
@@ -327,27 +323,44 @@ const TotalCard = ({ platforms, leet, github, others }) => {
             {PLATFORM_LABEL[s.platform] || s.platform}
           </span>
         ))}
-        <span className="ml-auto tabular-nums text-[10px] font-mono text-neutral-400">last 365 days</span>
+        <select
+          aria-label="Activity year"
+          value={year}
+          onChange={(event) => setSelection(Number(event.target.value))}
+          className="ml-auto cursor-pointer rounded-lg border border-neutral-200 bg-white px-3 py-2 font-mono text-xs font-semibold text-neutral-800 focus-visible:ring-2 focus-visible:ring-indigo-500 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100"
+        >
+          {years.map((value) => <option key={value} value={value}>{value}</option>)}
+        </select>
       </div>
 
       <div className="mt-4 flex flex-col items-center gap-8 lg:flex-row">
-        <div className="w-full min-w-0 [container-type:inline-size] lg:flex-1">
-          <div className="activity-heatmap font-mono text-[10px] leading-none text-neutral-500 dark:text-neutral-400">
+        <div className="relative w-full min-w-0 [container-type:inline-size] lg:flex-1">
+          {unavailable && (
+            <div role="status" className="absolute inset-0 grid place-items-center text-sm text-neutral-500 dark:text-neutral-400">
+              {history.isFetching ? `Loading ${year} activity…` : (
+                <button className="underline" onClick={() => history.refetch()}>Retry loading {year} activity</button>
+              )}
+            </div>
+          )}
+          <div
+            style={{ '--week-count': weeks.length }}
+            className={`activity-heatmap font-mono text-[10px] leading-none text-neutral-500 dark:text-neutral-400 ${unavailable ? 'invisible' : ''}`}
+          >
             <Weekdays />
             {weeks.map((week, index) => (
               <React.Fragment key={week.cells[0].key}>
                 {index === 27 && <Weekdays repeated />}
                 <div className="heatmap-week">
                   {week.label && (
-                    <span className={`absolute bottom-full mb-1.5 ${index >= weeks.length - 2 ? 'right-0' : ''} ${index === 26 ? 'heatmap-midpoint' : ''}`}>
+                    <span className={`absolute bottom-full mb-1.5 ${index === 25 || index === 26 ? 'heatmap-midpoint' : ''}`}>
                       {week.label}
                     </span>
                   )}
-                  {week.cells.map(({ key, weekday, platform, date }) => (
+                  {week.cells.map(({ key, weekday, platform, date, future }) => (
                     <div
                       key={key}
                       title={platform ? `${PLATFORM_LABEL[platform] || platform} on ${date}` : date}
-                      style={{ gridRow: weekday + 1 }}
+                      style={{ gridRow: weekday + 1, opacity: future ? 0.35 : 1 }}
                       className={`aspect-square rounded-[2px] transition-transform hover:scale-110 ${
                         platform ? PLATFORM_HEAT[platform] || 'bg-indigo-500' : 'bg-neutral-200 dark:bg-neutral-800'
                       }`}
@@ -375,13 +388,13 @@ const TotalCard = ({ platforms, leet, github, others }) => {
         )}
       </div>
 
-      {/* Streak (LeetCode) + combined active days */}
+      {/* Combined activity across platforms for the selected year. */}
       <div className="mt-4 grid grid-cols-2 gap-3">
         <div className="flex items-center gap-2 rounded-xl border border-neutral-200/70 dark:border-neutral-800/70 px-3 py-2">
           <Flame className="h-4 w-4 text-orange-500" />
           <div>
             <div className="text-lg font-display font-bold text-neutral-900 dark:text-white tabular-nums">
-              <Counter value={leet?.activity?.maxStreak ?? 0} />
+              {unavailable ? '—' : <Counter value={maxStreak} />}
             </div>
             <div className="text-[10px] font-mono uppercase tracking-wider text-neutral-400">max streak</div>
           </div>
@@ -390,7 +403,7 @@ const TotalCard = ({ platforms, leet, github, others }) => {
           <BarChart3 className="h-4 w-4 text-indigo-500" />
           <div>
             <div className="text-lg font-display font-bold text-neutral-900 dark:text-white tabular-nums">
-              <Counter value={activeDays.size} />
+              {unavailable ? '—' : <Counter value={activeDays} />}
             </div>
             <div className="text-[10px] font-mono uppercase tracking-wider text-neutral-400">total active days</div>
           </div>
@@ -688,7 +701,7 @@ export const CodolioStats = ({ data }) => {
       </div>
 
       {/* Merged card: total solved + contest summary + activity heatmap */}
-      <TotalCard platforms={platforms} leet={leet} github={github} others={others} />
+      <TotalCard platforms={platforms} leet={leet} github={github} others={others} firstYear={data.firstYear ?? 2022} />
 
       <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
         {/* LeetCode + Codeforces stacked in one column (LeetCode half, CF below) */}

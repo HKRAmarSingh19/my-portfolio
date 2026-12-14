@@ -133,6 +133,7 @@ export const profileApi = {
 export const codolioApi = {
   // Public read of the owner's live coding stats (proxied server-side).
   getStats: () => api.get('/codolio'),
+  getActivity: (year) => api.get(`/codolio/activity/${year}`),
 };
 
 export const uploadApi = {

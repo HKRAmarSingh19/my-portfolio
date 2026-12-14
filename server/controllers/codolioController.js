@@ -1,4 +1,21 @@
-import { cached, json, liveStats } from '../services/codingStats.js';
+import { cached, json, liveStats, pastActivity } from '../services/codingStats.js';
+
+// The earliest linked profile is the owner's GitHub account, created June 2022.
+const firstYear = 2022;
+
+export const getPastActivity = async (req, res, next) => {
+  const year = Number(req.params.year);
+  if (!Number.isInteger(year) || year < firstYear || year >= new Date().getUTCFullYear()) {
+    return res.status(400).json({ success: false, message: 'Choose a completed activity year.' });
+  }
+  try {
+    const data = await pastActivity(year);
+    if (!data) return res.status(503).json({ success: false, message: 'Activity temporarily unavailable.' });
+    return res.json({ success: true, data });
+  } catch (error) {
+    next(error);
+  }
+};
 
 const CODOLIO_URL = 'https://api.codolio.com/profile?userKey=hkramar73';
 const CODOLIO_GITHUB_URL = 'https://api.codolio.com/github/profile?userKey=hkramar73';
@@ -108,6 +125,7 @@ export const getCodolioStats = async (req, res, next) => {
     res.json({
       success: true,
       data: {
+        firstYear,
         profileViews: profile?.profileViews ?? 0,
         platforms: [...platforms.values()],
         github: github || live.github ? { ...github, ...live.github } : null,
